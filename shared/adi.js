@@ -92,13 +92,24 @@
 
   /* ---------- Sound ---------- */
 
-  let ctx = null;
+  /** The two volume knobs. Effects are balanced against the recorded voice at these values. */
+  const VOICE_LEVEL = 0.65, EFFECTS_LEVEL = 1;
+
+  let ctx = null, voiceOut = null, effectsOut = null;
   let muted = store.get(KEYS.muted) === '1';
 
   /** Call from inside a user gesture: browsers block audio until then. */
   function unlock() {
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!ctx && AC) ctx = new AC();
+    if (!ctx && AC) {
+      ctx = new AC();
+      // Everything meets at a limiter, so an effect on top of the voice never distorts.
+      const limiter = ctx.createDynamicsCompressor();
+      Object.entries({ threshold: -5, knee: 4, ratio: 14, attack: 0.003, release: 0.12 }).forEach(([k, v]) => { limiter[k].value = v; });
+      limiter.connect(ctx.destination);
+      voiceOut = ctx.createGain(); voiceOut.gain.value = VOICE_LEVEL; voiceOut.connect(limiter);
+      effectsOut = ctx.createGain(); effectsOut.gain.value = EFFECTS_LEVEL; effectsOut.connect(limiter);
+    }
     if (ctx && ctx.state !== 'running') ctx.resume();
     // iPad: keep playing when the ring/silent switch is off (Safari 16.4+).
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -114,27 +125,31 @@
     osc.frequency.exponentialRampToValueAtTime(to, t + dur);
     amp.gain.setValueAtTime(0.0001, t);
     amp.gain.exponentialRampToValueAtTime(gain, t + 0.015);
-    amp.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(amp).connect(ctx.destination);
+    amp.gain.setValueAtTime(gain, t + dur * 0.45);   // hold before fading, or small speakers lose it
+    amp.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(amp).connect(effectsOut);
     osc.start(t); osc.stop(t + dur + 0.02);
   }
 
   const PENTATONIC = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
   const note = (step) => 392 * 2 ** (PENTATONIC[step % PENTATONIC.length] / 12);
 
+  /** High notes sound louder than low ones at the same gain. */
+  const even = (step) => (note(0) / note(step)) ** 0.8;
+
   const sfx = {
-    boing: () => tone(190, { to: 620, dur: 0.32, type: 'triangle', gain: 0.22 }),
+    boing: () => tone(280, { to: 900, dur: 0.32, type: 'triangle', gain: 0.34 }),
     /** Each landing climbs the scale, so a run sounds like a tune. */
     land(step) {
-      tone(140, { to: 60, dur: 0.16, gain: 0.3 });
-      [0, 1, 2].forEach((i) => tone(note(step) * [1, 1.25, 1.5][i], { at: 0.05 + i * 0.07, dur: 0.4, gain: 0.12 }));
+      tone(220, { to: 90, dur: 0.16, type: 'triangle', gain: 0.4 });
+      [0, 1, 2].forEach((i) => tone(note(step) * [1, 1.25, 1.5][i], { at: 0.05 + i * 0.07, dur: 0.4, gain: 0.14 * even(step) }));
     },
     /** Gentle "not that one": low and soft, never a buzzer. */
-    oops() { tone(330, { to: 262, dur: 0.22, type: 'triangle', gain: 0.16 }); tone(247, { to: 196, at: 0.2, dur: 0.34, type: 'triangle', gain: 0.16 }); },
-    snap() { tone(240, { to: 120, dur: 0.09, gain: 0.28 }); tone(784, { at: 0.06, dur: 0.22, gain: 0.12 }); },
-    step: (n) => tone(note(n), { dur: 0.28, type: 'triangle', gain: 0.14 }),
-    pop: () => tone(520, { to: 880, dur: 0.09, gain: 0.08 }),
-    cheer: () => [0, 2, 4, 5, 7, 5, 7, 10].forEach((s, i) => tone(note(s), { at: i * 0.12, dur: 0.38, type: 'triangle', gain: 0.15 })),
+    oops() { tone(440, { to: 349, dur: 0.22, type: 'triangle', gain: 0.36 }); tone(330, { to: 262, at: 0.2, dur: 0.34, type: 'triangle', gain: 0.42 }); },
+    snap() { tone(360, { to: 180, dur: 0.09, type: 'triangle', gain: 0.4 }); tone(784, { at: 0.06, dur: 0.22, gain: 0.2 }); },
+    step: (n) => tone(note(n), { dur: 0.28, type: 'triangle', gain: 0.38 * even(n) }),
+    pop: () => tone(620, { to: 1050, dur: 0.12, gain: 0.32 }),
+    cheer: () => [0, 2, 4, 5, 7, 5, 7, 10].forEach((s, i) => tone(note(s), { at: i * 0.12, dur: 0.38, type: 'triangle', gain: 0.18 * even(s) })),
   };
 
   /* ---------- Speech ---------- */
@@ -170,9 +185,10 @@
 
   /**
    * Plays a recorded take if there is one, otherwise falls back to the browser's voice.
+   * `delay` (seconds) lets an effect ring out first.
    * Resolves when the line ends or is cut off, so callers can chain lines or start listening.
    */
-  function say(text, { rate = 0.85, pitch = 1.15 } = {}) {
+  function say(text, { rate = 0.85, pitch = 1.15, delay = 0 } = {}) {
     hush();
     if (muted) return Promise.resolve();
     const line = takes.get(text);
@@ -180,18 +196,18 @@
       return new Promise((done) => {
         const src = ctx.createBufferSource();
         src.buffer = line.buffers[line.next++ % line.buffers.length];
-        src.connect(ctx.destination);
+        src.connect(voiceOut);
         src.onended = () => { if (speaking === src) speaking = null; done(); };
-        src.start();
+        src.start(ctx.currentTime + delay);
         speaking = src;
-        setTimeout(done, src.buffer.duration * 1000 + 500);   // a suspended context never fires onended
+        setTimeout(done, (delay + src.buffer.duration) * 1000 + 500);   // a suspended context never fires onended
       });
     }
     if (!synth) return Promise.resolve();
     return new Promise((done) => {
       const u = new SpeechSynthesisUtterance(text);
       u.voice = pickVoice(); u.lang = u.voice?.lang || 'en-CA';
-      u.rate = rate; u.pitch = pitch;
+      u.rate = rate; u.pitch = pitch; u.volume = VOICE_LEVEL;
       u.onend = u.onerror = done;
       setTimeout(done, 1500 + text.length * 120);             // some browsers drop the end event
       synth.speak(u);

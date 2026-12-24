@@ -19,7 +19,7 @@
   const STAGE_KEY = 'adi.farm-hop.stage', STEP_KEY = 'adi.farm-hop.step';
   const SPACING = 5.2;
   const JUMP = { time: 0.85, height: 2.1 };
-  const DWELL = 1.15;        // seconds on each animal before the next tap counts, so the word is heard
+  const DWELL = 1.35;        // seconds on each animal before the next tap counts, so the word is heard
   const HINT_AFTER = 6;      // idle seconds before a nudge
   const PPU = 160;           // texture pixels per world unit
 
@@ -396,7 +396,7 @@
     stop.collect();
     sound.sfx.land(n - 1);
     showWord(stop.def.name, n);
-    sound.say(stop.def.name);
+    sound.say(stop.def.name, { delay: 0.3 });   // after the landing chime
     stop.talk(clock);
     setPhase('land');
   }

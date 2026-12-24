@@ -222,7 +222,7 @@ window.FarmScenes = ({ scene, camera, view, texture, quad, sprite, group, burst,
   async function celebratePicture(mesh, def, praise, s = 1) {
     sound.sfx.land(4);
     for (let i = 0; i < 3; i++) burst(mesh.position.x + (i - 1) * 1.4, mesh.position.y + 0.6, 8);
-    const spoken = finished(sayName(def)).then(() => finished(sound.say(praise)));
+    const spoken = finished(sound.say(def.name, { delay: 0.3 })).then(() => finished(sound.say(praise)));
     bounce(mesh, s);
     await wait(1.9);
     await spoken;
