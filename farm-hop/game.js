@@ -1,6 +1,9 @@
 /**
- * Farm Hop: one animal per stage. Tap anywhere and Adi leaps along five of them,
- * carrying 1, 2, 3, 4 then 5 stars; a tractor drives him to the next stage.
+ * Farm Hop: one animal per stage, six steps each. Step 0 is the hop, run here: tap anywhere and
+ * Adi leaps along five animals carrying 1 to 5 stars, then a tractor drives him on.
+ * Steps 1 to 5 are the activities in scenes.js.
+ *
+ * To open a particular step: ?animal=cow&step=3 (0 to 5).
  */
 (async () => {
   'use strict';
@@ -8,11 +11,12 @@
   const { sound, face, store, name: NAME } = window.Adi;
   const { ANIMALS, PROPS, STRIPS, adi } = window.FarmArt;
   const photo = await face.loadPhoto();
-  sound.loadVoice(window.FARM_VOICE);   // not awaited: until it is ready, say() uses the browser voice
+  sound.unlock();      // allowed when he arrives from the hub; otherwise the first line waits for his first tap
+  const voiceReady = Promise.race([sound.loadVoice(window.FARM_VOICE), new Promise((r) => setTimeout(r, 2500))]);
 
   const STAGES = ['Goat', 'Cow', 'Pig', 'Sheep', 'Duck', 'Horse', 'Hen', 'Dog'].map((n) => ANIMALS.find((a) => a.name === n));
   const HERD = 5;            // animals per stage; the nth carries n stars
-  const STAGE_KEY = 'adi.farm-hop.stage';
+  const STAGE_KEY = 'adi.farm-hop.stage', STEP_KEY = 'adi.farm-hop.step';
   const SPACING = 5.2;
   const JUMP = { time: 0.85, height: 2.1 };
   const DWELL = 1.15;        // seconds on each animal before the next tap counts, so the word is heard
@@ -238,9 +242,8 @@
 
   /* ---------- Adi ---------- */
 
-  const kid = (() => {
-    const art = adi(photo);
-    const root = group();                 // soles of his boots
+  function makeChild(art, parent = scene) {
+    const root = group(parent);           // soles of the boots
     const spin = group(root); spin.position.y = 1.15;
     const figure = group(spin); figure.position.y = -1.15;
     const put = (part, order, x, y, states) => { const m = sprite(part, 300 + order, figure, states); m.position.set(x, y, 0); return m; };
@@ -260,7 +263,8 @@
       head.position.y = 2.12 + Math.sin(t * 2.4) * 0.02;
     }
     return { root, spin, pose, wow: (on) => head.userData.show(on ? 'talk' : 'open') };
-  })();
+  }
+  const kid = makeChild(adi(photo));
 
   /* ---------- Particles ---------- */
 
@@ -300,17 +304,37 @@
   /* ---------- Game flow ---------- */
 
   const PARTY = ['#d8433f', '#ffcf4a', '#3f78b5', '#79b356', '#f5a0b5', '#fff'];
-  let stage = 0, herd = [], stops = [], index = 0, phase = 'ready', clock = 0, since = 0, hintAt = HINT_AFTER, jump = null, tractorHop = 0;
+  let stage = 0, step = 0, herd = [], stops = [], index = 0, phase = 'ready', clock = 0, since = 0, hintAt = HINT_AFTER, jump = null, tractorHop = 0;
 
   const setPhase = (p) => { phase = p; since = 0; };
   const standOn = (s) => ({ x: s.root.position.x + s.standX, y: s.root.position.y + s.standY });
 
-  function startStage(n) {
-    stage = n;
-    store.set(STAGE_KEY, String(n));           // reopening the game carries on from here
+  const scenes = window.FarmScenes({ scene, camera, view, texture, quad, sprite, group, burst, sound, showWord, name: NAME, all: STAGES, party: confetti, makeChild, kid, finish: nextStep });
+  const STEPS = 1 + scenes.names.length;
+  $('steps').append(...Array.from({ length: STEPS }, () => document.createElement('i')));
+
+  /** Opens one step of one animal's stage. */
+  function open(n, k) {
+    stage = n; step = k;
+    store.set(STAGE_KEY, String(n)); store.set(STEP_KEY, String(k));   // reopening the game carries on from here
+    const inScene = k > 0;
+    document.body.classList.toggle('in-scene', inScene);
+    [...$('steps').children].forEach((el, i) => el.classList.toggle('done', i <= k));
+    for (const s of scenery) s.mesh.visible = !(inScene && ['barn', 'tree'].includes(s.key));   // keep puzzles easy to see
+    scenes.close();
+    if (!inScene) { startHop(); return; }
+    for (const p of [hay, tractor, ...herd]) p.root.visible = false;
+    camera.position.x = 3 + k * 4;
+    setPhase('scene');
+    scenes.open(scenes.names[k - 1], STAGES[n]);
+  }
+
+  function startHop() {
+    const n = stage;
     herd.forEach((a) => { a.root.visible = false; });
     herd = herdOf(STAGES[n]);
     herd.forEach((a) => { a.root.visible = true; a.reset(); });
+    kid.root.visible = hay.root.visible = tractor.root.visible = true;
     stops = [hay, ...herd, tractor];
     stops.forEach((s, i) => { s.root.position.x = i * SPACING; });
     index = 0; hintAt = HINT_AFTER;
@@ -380,30 +404,39 @@
   function celebrate() {
     showWord(`Yay ${NAME}!`);
     sound.sfx.cheer();
-    const last = stage === STAGES.length - 1;
-    sound.say(last ? `Yay ${NAME}! You met all the animals!` : `Yay! Well done, ${NAME}!`, { pitch: 1.3 });
+    sound.say(`Yay! Well done, ${NAME}!`, { pitch: 1.3 });
     herd.forEach((a) => { a.dancing = true; });
     setPhase('party');
   }
 
-  async function nextStage() {
+  function confetti(dt) {
+    if (Math.random() < dt * 5) burst(camera.position.x + rand(-0.45, 0.45) * view.w, camera.position.y + view.h * 0.3, 8, { colors: PARTY, speed: 4, gravity: 4, size: 0.45 });
+  }
+
+  async function nextStep() {
+    if (phase === 'wipe') return;
     setPhase('wipe');
     $('wipe').classList.add('closed');
     await new Promise((r) => setTimeout(r, 650));
-    startStage((stage + 1) % STAGES.length);
+    if (step + 1 < STEPS) open(stage, step + 1);
+    else open((stage + 1) % STAGES.length, 0);
     $('wipe').classList.remove('closed');
+    if (step) return;                        // activities do their own talking
     sound.say(STAGES[stage].name);
     herd[0].talk(clock);
   }
 
-  function tap(clientX, clientY) {
+  const toWorld = (e) => [camera.position.x + (e.clientX / innerWidth - 0.5) * view.w, camera.position.y + (0.5 - e.clientY / innerHeight) * view.h];
+
+  function tap(e) {
     sound.unlock();
     // Every touch answers, even when it is not time to jump yet.
-    if (clientX !== undefined) {
-      const x = camera.position.x + (clientX / innerWidth - 0.5) * view.w;
-      const y = camera.position.y + (0.5 - clientY / innerHeight) * view.h;
+    if (e) {
+      const [x, y] = toWorld(e);
       burst(x, y, 3, { speed: 3, size: 0.6 });
+      if (phase === 'scene') { scenes.down(x, y, e.pointerId); return; }
     }
+    if (phase === 'scene') return;
     if (phase === 'ready') leap();
     else if (phase === 'party' && since > 1.8) { setPhase('drive'); sound.sfx.boing(); }
     else sound.sfx.pop();
@@ -413,6 +446,12 @@
 
   function tick(dt) {
     clock += dt; since += dt;
+    if (step) {
+      if (phase === 'scene') scenes.tick(dt);
+      scrollScenery(clock);
+      updateParticles(dt);
+      return;
+    }
     hay.update(dt); tractor.update(dt);
     herd.forEach((a, i) => {
       a.animate(dt, clock);
@@ -438,7 +477,7 @@
       if (phase === 'party' || phase === 'drive') {
         wave = true;
         kid.root.position.y += phase === 'party' ? Math.abs(Math.sin(clock * 6)) * 0.3 : 0;
-        if (Math.random() < dt * 5) burst(camera.position.x + rand(-0.45, 0.45) * view.w, camera.position.y + view.h * 0.3, 8, { colors: PARTY, speed: 4, gravity: 4, size: 0.45 });
+        confetti(dt);
       }
       if (phase === 'land' && since > DWELL) setPhase('ready');
       // No stars on the tractor, so it bounces to say "me next".
@@ -451,7 +490,7 @@
       if (phase === 'ready' && since > HINT_AFTER) wave = since % 9 < 5;
       // The tractor leaves by itself if nobody taps, so the game never gets stuck.
       if (phase === 'party' && since > 7) setPhase('drive');
-      if (phase === 'drive' && since > 2.4) nextStage();
+      if (phase === 'drive' && since > 2.4) nextStep();
     }
     kid.pose(air, clock, wave);
 
@@ -462,7 +501,9 @@
 
   /* ---------- Input ---------- */
 
-  canvas.addEventListener('pointerdown', (e) => tap(e.clientX, e.clientY));
+  canvas.addEventListener('pointerdown', (e) => { canvas.setPointerCapture(e.pointerId); tap(e); });
+  canvas.addEventListener('pointermove', (e) => { if (phase === 'scene' && canvas.hasPointerCapture(e.pointerId)) scenes.move(...toWorld(e), e.pointerId); });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, (e) => scenes.up(e.pointerId));
   // iOS only unlocks audio on touchend/click, not pointerdown.
   canvas.addEventListener('click', sound.unlock);
   addEventListener('keydown', (e) => {
@@ -479,7 +520,15 @@
     mute.blur();
   });
 
-  startStage((Number(store.get(STAGE_KEY)) || 0) % STAGES.length);
+  await voiceReady;    // the first scene speaks at once, so have the recordings decoded
+  const asked = new URLSearchParams(location.search);
+  const askedStage = STAGES.findIndex((a) => a.name.toLowerCase() === asked.get('animal')?.toLowerCase());
+  if (askedStage >= 0) open(askedStage, (Number(asked.get('step')) || 0) % STEPS);
+  else open((Number(store.get(STAGE_KEY)) || 0) % STAGES.length, (Number(store.get(STEP_KEY)) || 0) % STEPS);
+
+  // Activities lay themselves out once, so turning the tablet starts the current one again.
+  matchMedia('(orientation: portrait)').addEventListener('change', () => { if (phase === 'scene') { resize(); open(stage, step); } });
+
   const timer = { last: performance.now() };
   renderer.setAnimationLoop((now) => {
     tick(Math.min((now - timer.last) / 1000, 0.05));

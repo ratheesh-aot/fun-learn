@@ -129,6 +129,10 @@
       tone(140, { to: 60, dur: 0.16, gain: 0.3 });
       [0, 1, 2].forEach((i) => tone(note(step) * [1, 1.25, 1.5][i], { at: 0.05 + i * 0.07, dur: 0.4, gain: 0.12 }));
     },
+    /** Gentle "not that one": low and soft, never a buzzer. */
+    oops() { tone(330, { to: 262, dur: 0.22, type: 'triangle', gain: 0.16 }); tone(247, { to: 196, at: 0.2, dur: 0.34, type: 'triangle', gain: 0.16 }); },
+    snap() { tone(240, { to: 120, dur: 0.09, gain: 0.28 }); tone(784, { at: 0.06, dur: 0.22, gain: 0.12 }); },
+    step: (n) => tone(note(n), { dur: 0.28, type: 'triangle', gain: 0.14 }),
     pop: () => tone(520, { to: 880, dur: 0.09, gain: 0.08 }),
     cheer: () => [0, 2, 4, 5, 7, 5, 7, 10].forEach((s, i) => tone(note(s), { at: i * 0.12, dur: 0.38, type: 'triangle', gain: 0.15 })),
   };
@@ -164,25 +168,34 @@
     if (speaking) { speaking.stop(); speaking = null; }
   }
 
-  /** Plays a recorded take if there is one, otherwise falls back to the browser's voice. */
+  /**
+   * Plays a recorded take if there is one, otherwise falls back to the browser's voice.
+   * Resolves when the line ends or is cut off, so callers can chain lines or start listening.
+   */
   function say(text, { rate = 0.85, pitch = 1.15 } = {}) {
-    if (muted) return;
     hush();
+    if (muted) return Promise.resolve();
     const line = takes.get(text);
     if (line && ctx) {
-      const src = ctx.createBufferSource();
-      src.buffer = line.buffers[line.next++ % line.buffers.length];
-      src.connect(ctx.destination);
-      src.onended = () => { if (speaking === src) speaking = null; };
-      src.start();
-      speaking = src;
-      return;
+      return new Promise((done) => {
+        const src = ctx.createBufferSource();
+        src.buffer = line.buffers[line.next++ % line.buffers.length];
+        src.connect(ctx.destination);
+        src.onended = () => { if (speaking === src) speaking = null; done(); };
+        src.start();
+        speaking = src;
+        setTimeout(done, src.buffer.duration * 1000 + 500);   // a suspended context never fires onended
+      });
     }
-    if (!synth) return;
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = pickVoice(); u.lang = u.voice?.lang || 'en-CA';
-    u.rate = rate; u.pitch = pitch;
-    synth.speak(u);
+    if (!synth) return Promise.resolve();
+    return new Promise((done) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = pickVoice(); u.lang = u.voice?.lang || 'en-CA';
+      u.rate = rate; u.pitch = pitch;
+      u.onend = u.onerror = done;
+      setTimeout(done, 1500 + text.length * 120);             // some browsers drop the end event
+      synth.speak(u);
+    });
   }
 
   window.Adi = {
@@ -193,7 +206,7 @@
       clear: () => store.set(KEYS.face, null),
     },
     sound: {
-      unlock, sfx, say, loadVoice,
+      unlock, sfx, say, hush, loadVoice,
       get muted() { return muted; },
       set muted(v) {
         muted = v; store.set(KEYS.muted, v ? '1' : '0');

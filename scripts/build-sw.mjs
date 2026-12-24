@@ -15,7 +15,7 @@ const STAMP = /\/\* stamp:start \*\/[\s\S]*?\/\* stamp:end \*\//;
 async function list(dir = '') {
   const entries = await readdir(new URL(dir, ROOT), { withFileTypes: true });
   const found = await Promise.all(entries.map((e) => {
-    if (e.name.startsWith('.') || (!dir && SKIP.has(e.name))) return [];
+    if (e.name.startsWith('.') || (!dir && (SKIP.has(e.name) || e.name.startsWith('ElevenLabs_')))) return [];   // raw voice downloads aren't part of the site
     if (e.isDirectory()) return list(`${dir}${e.name}/`);
     return ASSET.test(e.name) ? [dir + e.name] : [];
   }));

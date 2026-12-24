@@ -275,33 +275,68 @@
 
   /* ---------- Adi ---------- */
 
-  const DENIM = '#3f78b5', SHIRT = '#ffcf4a', BOOT = '#d8433f';
+  const HAT_BAND = '#d8433f';
 
-  /** Positions are y UP from the soles of his boots. */
-  const adi = (photo) => ({
-    leg: { box: [-0.4, -0.2, 0.5, 0.75], draw(c) {
-      shape(c, rrect(-0.15, -0.12, 0.3, 0.55, 0.08), DENIM);
-      shape(c, svg('M-.17 .3 L.17 .3 L.18 .42 Q.36 .44 .34 .6 L-.18 .6Z'), BOOT);
-    } },
-    torso: { box: [-0.6, -0.8, 0.6, 0.55], draw(c) {
-      shape(c, rrect(-0.38, -0.62, 0.76, 0.75, 0.2), SHIRT, { inside: () => { c.fillStyle = '#ef8f3c'; for (const y of [-0.52, -0.3, -0.08]) c.fillRect(-1, y, 2, 0.1); } });
-      shape(c, svg('M-.24 -.4 L.24 -.4 L.26 -.18 L.41 -.12 L.4 .34 L.04 .34 L0 .22 L-.04 .34 L-.4 .34 L-.41 -.12 L-.26 -.18Z'), DENIM);
-      stroke(c, 'M-.2 -.38 L-.26 -.6 M.2 -.38 L.26 -.6', 0.1, '#2f5f94');
-      blob(c, ell(-0.18, -0.34, 0.045), '#ffe694'); blob(c, ell(0.18, -0.34, 0.045), '#ffe694');
-      stroke(c, 'M-.14 -.14 L-.14 .02 Q0 .1 .14 .02 L.14 -.14Z', 0.045, '#2f5f94');
-    } },
-    arm: { box: [-0.3, -0.25, 0.3, 0.8], draw(c) {
-      shape(c, ell(0, 0.52, 0.12, 0.13), SKIN, { line: 0.07 });
-      shape(c, rrect(-0.085, 0.1, 0.17, 0.4, 0.07), SKIN, { line: 0.07 });
-      shape(c, rrect(-0.14, -0.12, 0.28, 0.32, 0.12), SHIRT, { line: 0.07 });
-    } },
-    head: { box: [-1.1, -1.35, 1.1, 0.95], draw(c, mood) {
+  function adiHead(photo) {
+    return (c, mood) => {
       if (photo) face.drawPhotoFace(c, photo); else face.drawCartoonFace(c, { mood: mood === 'talk' ? 'wow' : 'smile' });
       // Straw hat sits above the hairline so it never hides the face.
-      shape(c, svg('M-.42 -.68 Q-.4 -1.2 0 -1.2 Q.4 -1.2 .42 -.68Z'), '#f2d083', { inside: () => { c.fillStyle = BOOT; c.fillRect(-1, -0.86, 2, 0.16); } });
+      shape(c, svg('M-.42 -.68 Q-.4 -1.2 0 -1.2 Q.4 -1.2 .42 -.68Z'), '#f2d083', { inside: () => { c.fillStyle = HAT_BAND; c.fillRect(-1, -0.86, 2, 0.16); } });
       shape(c, svg('M-.86 -.62 Q0 -.86 .86 -.62 Q.6 -.48 0 -.56 Q-.6 -.48 -.86 -.62Z'), '#f2d083');
+    };
+  }
+
+  /** The friend who asks Adi to say the word. */
+  function friendHead(c, mood) {
+    const hair = '#8a4b2a', skin = '#f0c09a';
+    mirror(c, () => { shape(c, ell(0.66, -0.62, 0.3, 0.3), hair); blob(c, ell(0.52, -0.42, 0.1, 0.1), '#f5a0b5'); });
+    mirror(c, () => shape(c, ell(0.62, 0.06, 0.12, 0.16), skin));
+    const head = (q) => { q.moveTo(0, -0.72); q.bezierCurveTo(0.46, -0.72, 0.66, -0.42, 0.63, 0); q.bezierCurveTo(0.6, 0.42, 0.32, 0.7, 0, 0.7); q.bezierCurveTo(-0.32, 0.7, -0.6, 0.42, -0.63, 0); q.bezierCurveTo(-0.66, -0.42, -0.46, -0.72, 0, -0.72); };
+    shape(c, head, skin, { texture: false });
+    shape(c, svg('M-.66 -.06 C-.76 -.6 -.42 -.86 0 -.86 C.42 -.86 .76 -.6 .66 -.06 C.6 -.28 .4 -.46 .06 -.52 C-.14 -.34 -.42 -.24 -.66 -.06Z'), hair);
+    cheeks(c, 0.38, 0.24);
+    eyes(c, { gap: 0.24, y: 0.04 }, 'open');
+    mouth(c, 0, 0.32, 0.17, mood === 'talk' ? 'talk' : 'open');
+  }
+
+  /** Limbs and clothes for a child. Positions are y UP from the soles of the boots. */
+  const child = ({ head, skin, shirt, stripe, overalls, strap, boots }) => ({
+    leg: { box: [-0.4, -0.2, 0.5, 0.75], draw(c) {
+      shape(c, rrect(-0.15, -0.12, 0.3, 0.55, 0.08), overalls);
+      shape(c, svg('M-.17 .3 L.17 .3 L.18 .42 Q.36 .44 .34 .6 L-.18 .6Z'), boots);
     } },
+    torso: { box: [-0.6, -0.8, 0.6, 0.55], draw(c) {
+      shape(c, rrect(-0.38, -0.62, 0.76, 0.75, 0.2), shirt, { inside: () => { c.fillStyle = stripe; for (const y of [-0.52, -0.3, -0.08]) c.fillRect(-1, y, 2, 0.1); } });
+      shape(c, svg('M-.24 -.4 L.24 -.4 L.26 -.18 L.41 -.12 L.4 .34 L.04 .34 L0 .22 L-.04 .34 L-.4 .34 L-.41 -.12 L-.26 -.18Z'), overalls);
+      stroke(c, 'M-.2 -.38 L-.26 -.6 M.2 -.38 L.26 -.6', 0.1, strap);
+      blob(c, ell(-0.18, -0.34, 0.045), '#ffe694'); blob(c, ell(0.18, -0.34, 0.045), '#ffe694');
+      stroke(c, 'M-.14 -.14 L-.14 .02 Q0 .1 .14 .02 L.14 -.14Z', 0.045, strap);
+    } },
+    arm: { box: [-0.3, -0.25, 0.3, 0.8], draw(c) {
+      shape(c, ell(0, 0.52, 0.12, 0.13), skin, { line: 0.07 });
+      shape(c, rrect(-0.085, 0.1, 0.17, 0.4, 0.07), skin, { line: 0.07 });
+      shape(c, rrect(-0.14, -0.12, 0.28, 0.32, 0.12), shirt, { line: 0.07 });
+    } },
+    head: { box: [-1.1, -1.35, 1.1, 0.95], draw: head },
   });
+
+  const adi = (photo) => child({ head: adiHead(photo), skin: SKIN, shirt: '#ffcf4a', stripe: '#ef8f3c', overalls: '#3f78b5', strap: '#2f5f94', boots: '#d8433f' });
+  const friend = () => child({ head: friendHead, skin: '#f0c09a', shirt: '#fff3df', stripe: '#f5a0b5', overalls: '#5a9a4a', strap: '#3f7a35', boots: '#8b5a3a' });
+
+  /* ---------- Whole animal as one picture, for the puzzle scenes ---------- */
+
+  /** Draws every part in place. Origin: ground under the animal, y DOWN. */
+  function drawAnimal(c, def, state = 'open') {
+    const at = (part, [x, y] = part.at, paint = part.draw) => { c.save(); c.translate(x, -y); paint(c, state); c.restore(); };
+    if (def.tail) at(def.tail);
+    def.legs.x.forEach((x, k) => {
+      at(def.legs, [x, def.legs.y]);
+      if (!def.bird && k % 2) at(def.legs, [x, def.legs.y], (g) => { g.fillStyle = 'rgba(70,45,70,.2)'; g.fillRect(def.legs.box[0] * 0.55, -0.2, def.legs.box[2] * 1.1, def.legs.y + 0.22); });
+    });
+    at(def.body);
+    if (def.wing) at(def.wing);
+    at(def.head);
+  }
 
   /* ---------- Props ---------- */
 
@@ -314,6 +349,11 @@
   };
 
   const PROPS = {
+    hand: { box: [-0.6, -0.2, 1, 1.6], draw(c) {
+      shape(c, svg('M-.14 .12 Q-.14 -.06 0 -.06 Q.14 -.06 .14 .12 L.14 .58 Q.3 .5 .38 .64 Q.52 .56 .6 .7 Q.8 .66 .8 .88 L.76 1.14 Q.7 1.42 .4 1.42 L.14 1.42 Q-.06 1.42 -.18 1.22 L-.44 .84 Q-.5 .68 -.36 .64 Q-.24 .62 -.14 .76Z'), '#fffaf0', { texture: false });
+      stroke(c, 'M.14 .58 L.14 .82 M.38 .66 L.38 .86 M.6 .74 L.6 .9', 0.06);
+    } },
+    dot: { box: [-0.5, -0.5, 0.5, 0.5], draw: (c, on) => shape(c, ell(0, 0, 0.27), on === 'next' ? '#ffd23f' : on === 'done' ? INK : '#fffaf0', { texture: false, line: 0.1 }) },
     star: { box: [-0.5, -0.5, 0.5, 0.5], draw: (c) => shape(c, star(0.38, 0.55), '#ffd23f', { inside: () => blob(c, ell(-0.1, -0.12, 0.12, 0.08, -0.6), 'rgba(255,255,255,.75)') }) },
     confetti: { box: [-0.16, -0.12, 0.16, 0.12], draw: (c) => blob(c, rrect(-0.13, -0.08, 0.26, 0.16, 0.04), '#fff') },
     shadow: { box: [-1.6, -0.3, 1.6, 0.3], draw: (c) => blob(c, ell(0, 0, 1.5, 0.22), 'rgba(40,70,30,.22)') },
@@ -385,5 +425,5 @@
     } },
   };
 
-  window.FarmArt = { ANIMALS, PROPS, STRIPS, adi };
+  window.FarmArt = { ANIMALS, PROPS, STRIPS, adi, friend, drawAnimal };
 })();

@@ -44,6 +44,21 @@
   @keyframes pop { from { transform: translateY(40%) scale(0); } }
   @media (orientation: portrait) { #word { left: 50%; top: 100px; font-size: 21vmin; } }
 
+  /* Activities: the animal strip makes way for one dot per step. */
+  #steps { display: none; position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); translate: -50% 0; gap: 10px; pointer-events: none; }
+  #steps i { width: 16px; height: 16px; border: 3px solid #3b2a26; border-radius: 50%; background: #fffaf0; }
+  #steps .done { background: #ffd23f; }
+  .in-scene #steps { display: flex; }
+  .in-scene #stages { display: none; }
+  .in-scene #word { left: 50%; }
+
+  #mic { top: auto; bottom: max(40px, env(safe-area-inset-bottom)); left: 50%; margin-left: -46px; width: 92px; height: 92px; padding: 20px; border-width: 5px; background: #ffd23f; }
+  #mic[data-look="on"] { background: #d8433f; color: #fffaf0; animation: ring 1.2s ease-out infinite; }
+  #mic[data-look="tap"] { animation: nudge .7s ease-in-out infinite alternate; }
+  @keyframes ring { from { box-shadow: 0 0 0 0 rgb(216 67 63 / .6); } to { box-shadow: 0 0 0 34px rgb(216 67 63 / 0); } }
+  @keyframes nudge { to { transform: scale(1.14); } }
+  #skip { right: calc(max(14px, env(safe-area-inset-right)) + 72px); }
+
   #wipe { position: fixed; inset: 0; background: #ffd23f; pointer-events: none; clip-path: circle(0 at 50% 60%); transition: clip-path .55s ease-in-out; }
   #wipe.closed { clip-path: circle(120vmax at 50% 60%); }
 </style>
@@ -51,6 +66,7 @@
 <body>
 <canvas id="stage" role="img" aria-label="Adi hops across the farm animals. Tap anywhere to jump."></canvas>
 <div id="word" aria-live="polite"><div id="name"></div><div id="count"></div></div>
+<div id="steps" aria-hidden="true"></div>
 <ol id="stages" aria-label="Animal stages"></ol>
 <a id="home" class="btn" href="../index.html" aria-label="Back to all games">
   <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 1.5 11.6l1.6 1.9L5 11.9V21h5.2v-5.6h3.6V21H19v-9.1l1.9 1.6 1.6-1.9z"/></svg>
@@ -61,11 +77,19 @@
     <path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>
   </svg>
 </button>
+<button id="mic" class="btn" type="button" aria-label="Say the word" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22"/></svg>
+</button>
+<button id="skip" class="btn" type="button" aria-label="Skip this step" hidden>
+  <svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5v13L11.5 12zM12 5.5v13l7.5-6.5zM20.5 5.5v13"/></svg>
+</button>
 <div id="wipe"></div>
 <script src="../shared/three.min.js"></script>
 <script src="../shared/adi.js"></script>
+<script src="../shared/listen.js"></script>
 <script src="voice.js"></script>
 <script src="art.js"></script>
+<script src="scenes.js"></script>
 <script src="game.js"></script>
 </body>
 </html>
