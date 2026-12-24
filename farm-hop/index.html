@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#9fdcf2">
+<title>Farm Hop</title>
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adi's Games">
+<link rel="stylesheet" href="../shared/base.css">
+<style>
+  body { overflow: hidden; touch-action: none; background: linear-gradient(#8fd5f0, #c9eef5 45%, #f4f8dc 75%); }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .btn {
+    position: fixed; top: max(14px, env(safe-area-inset-top)); width: 60px; height: 60px; padding: 13px;
+    border: 4px solid #3b2a26; border-radius: 50%; background: #fffaf0; color: #3b2a26; cursor: pointer; touch-action: manipulation;
+  }
+  .btn:active { transform: scale(.92); }
+  .btn:focus-visible { outline: 4px solid #d8433f; outline-offset: 3px; }
+  .btn svg { display: block; width: 100%; height: 100%; }
+  #home { left: max(14px, env(safe-area-inset-left)); }
+  #mute { right: max(14px, env(safe-area-inset-right)); }
+  #mute[aria-pressed="true"] .waves, #mute[aria-pressed="false"] .off { display: none; }
+
+  #word {
+    position: fixed; left: 58%; top: max(6px, env(safe-area-inset-top)); translate: -50% 0; pointer-events: none; text-align: center; white-space: pre;
+    font-weight: 700; font-size: clamp(50px, 14vmin, 140px); line-height: 1.1; color: #3b2a26;
+    -webkit-text-stroke: .14em #fffaf0; paint-order: stroke fill;
+  }
+  #word span { display: inline-block; animation: pop .45s cubic-bezier(.3, 1.8, .5, 1) backwards; animation-delay: calc(var(--i) * 60ms); }
+  #word span:first-child { color: #d8433f; }
+  #count { display: flex; justify-content: center; gap: .04em; height: .56em; margin-top: -.06em; }
+  #count svg { height: 100%; overflow: visible; animation: pop .4s cubic-bezier(.3, 1.8, .5, 1) backwards; animation-delay: calc(.25s + var(--i) * 130ms); }
+
+  /* Which animal we are on. Display only, so a stray palm can't change stage. */
+  #stages { position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); translate: -50% 0; display: flex; align-items: center; gap: 4px; margin: 0; padding: 4px 14px; list-style: none; pointer-events: none; background: #fffaf0; border: 4px solid #3b2a26; border-radius: 40px; }
+  #stages canvas { display: block; width: min(46px, 9vw); aspect-ratio: 1; opacity: .3; filter: grayscale(1); transition: scale .3s, opacity .3s; }
+  #stages .done canvas { opacity: 1; filter: none; }
+  #stages [aria-current] canvas { opacity: 1; filter: none; scale: 1.35; }
+  @keyframes pop { from { transform: translateY(40%) scale(0); } }
+  @media (orientation: portrait) { #word { left: 50%; top: 100px; font-size: 21vmin; } }
+
+  #wipe { position: fixed; inset: 0; background: #ffd23f; pointer-events: none; clip-path: circle(0 at 50% 60%); transition: clip-path .55s ease-in-out; }
+  #wipe.closed { clip-path: circle(120vmax at 50% 60%); }
+</style>
+</head>
+<body>
+<canvas id="stage" role="img" aria-label="Adi hops across the farm animals. Tap anywhere to jump."></canvas>
+<div id="word" aria-live="polite"><div id="name"></div><div id="count"></div></div>
+<ol id="stages" aria-label="Animal stages"></ol>
+<a id="home" class="btn" href="../index.html" aria-label="Back to all games">
+  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 1.5 11.6l1.6 1.9L5 11.9V21h5.2v-5.6h3.6V21H19v-9.1l1.9 1.6 1.6-1.9z"/></svg>
+</a>
+<button id="mute" class="btn" type="button" aria-label="Mute sound" aria-pressed="false">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 9.2v5.6h3.8L12 19V5L6.8 9.2z" fill="currentColor"/>
+    <path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/>
+  </svg>
+</button>
+<div id="wipe"></div>
+<script src="../shared/three.min.js"></script>
+<script src="../shared/adi.js"></script>
+<script src="voice.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

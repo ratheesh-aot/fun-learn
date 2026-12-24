@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a8d8e4">
+<meta name="robots" content="noindex">
+<title>Adi's Games</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Adi's Games">
+<link rel="stylesheet" href="shared/base.css">
+<style>
+  :root { --ink: #3b2a26; --wall: #a8d8e4; --wood: #dda15e; --wood-dark: #b97b3d; --paper: #fffaf0; --red: #d8433f; }
+  body {
+    min-height: 100%; height: auto; display: flex; flex-direction: column; background: var(--wall);
+    background-image: radial-gradient(circle, #b9e2ec 0 9px, transparent 10px); background-size: 74px 74px;
+  }
+
+  /* Everything in the room stands on a plank. */
+  .shelf { position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 5vw 26px; }
+  .shelf::after {
+    content: ""; position: absolute; left: 2.5vw; right: 2.5vw; bottom: 0; height: 26px;
+    background: linear-gradient(var(--wood) 60%, var(--wood-dark) 60%); border: 4px solid var(--ink); border-radius: 8px;
+  }
+
+  #blocks { margin: 0; padding-top: max(34px, env(safe-area-inset-top)); gap: clamp(2px, .6vw, 8px); }
+  .block {
+    --s: clamp(76px, 19vmin, 150px); width: var(--s); height: var(--s); display: grid; place-items: center;
+    font-size: calc(var(--s) * .74); font-weight: 700; line-height: 1; color: var(--c);
+    background: var(--paper); border: 5px solid var(--ink); border-radius: 14%; box-shadow: inset 0 0 0 calc(var(--s) * .08) var(--c);
+    transform-origin: 50% 100%;
+  }
+  .block:nth-child(1) { rotate: -3deg; }
+  .block:nth-child(3) { rotate: 4deg; }
+
+  #games { flex-wrap: wrap; gap: 28px clamp(20px, 4vw, 56px); padding-top: 44px; flex: 1; align-content: flex-end; }
+  .game {
+    display: block; width: clamp(260px, 62vmin, 500px); color: var(--ink); text-decoration: none;
+    background: var(--c); border: 5px solid var(--ink); border-radius: 18px 18px 6px 6px; overflow: hidden; transform-origin: 50% 100%;
+    transition: transform .25s cubic-bezier(.3, 1.8, .5, 1);
+  }
+  .game img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-bottom: 5px solid var(--ink); }
+  .game b { display: block; padding: 8px 16px 10px; font-size: clamp(26px, 6vmin, 42px); line-height: 1.2; text-align: center; background: var(--paper); }
+  .game:hover { transform: rotate(-1.5deg) scale(1.02); }
+  .game:active { transform: scale(1.03, .95); }
+
+  footer { display: flex; justify-content: flex-end; gap: 12px; padding: 18px 5vw max(18px, env(safe-area-inset-bottom)); }
+  #install { margin-right: auto; }
+  button { font: 700 17px Andika, sans-serif; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); border-radius: 12px; padding: 9px 18px; cursor: pointer; }
+  button.primary { background: #ffcf4a; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 4px solid var(--red); outline-offset: 3px; }
+
+  /* Appears only when a new version has finished downloading. */
+  #update {
+    position: fixed; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right));
+    width: 64px; height: 64px; padding: 12px; border-width: 4px; border-radius: 50%; background: #ffcf4a;
+    animation: arrive .5s cubic-bezier(.3, 1.8, .5, 1);
+  }
+  #update::after { content: ""; position: absolute; top: -5px; right: -5px; width: 20px; height: 20px; border: 4px solid var(--ink); border-radius: 50%; background: var(--red); }
+  #update svg { display: block; width: 100%; height: 100%; }
+  #update.busy svg { animation: turn .8s linear infinite; }
+  #update.busy::after { display: none; }
+  @keyframes arrive { from { transform: scale(0); } }
+  @keyframes turn { to { transform: rotate(360deg); } }
+
+  /* Hold-to-open keeps small fingers out. */
+  #grownups { position: relative; overflow: hidden; touch-action: none; }
+  #grownups::before { content: ""; position: absolute; inset: 0; background: #ffcf4a; transform: scaleX(0); transform-origin: 0 50%; }
+  #grownups.holding::before { transform: scaleX(1); transition: transform 1.2s linear; }
+  #grownups span { position: relative; }
+
+  dialog { width: min(420px, 94vw); padding: 22px; border: 5px solid var(--ink); border-radius: 20px; background: var(--paper); color: var(--ink); font-size: 16px; line-height: 1.45; }
+  dialog::backdrop { background: rgb(59 42 38 / .55); }
+  dialog h2 { margin: 0 0 4px; font-size: 24px; }
+  dialog p { margin: 0 0 14px; }
+  #crop { display: block; width: min(280px, 100%); aspect-ratio: 1; margin: 0 auto 12px; border-radius: 14px; background: #e6f4f7; touch-action: none; cursor: grab; }
+  #zoomRow { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  #zoom { flex: 1; accent-color: var(--red); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; }
+  #status { min-height: 1.45em; margin: 12px 0 0; }
+</style>
+</head>
+<body>
+<button id="update" type="button" title="Update app" aria-label="Update app: a new version is ready" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11.5A8 8 0 0 0 5.6 7.2M4 12.5a8 8 0 0 0 14.4 4.3M5 3v4.6h4.6M19 21v-4.6h-4.6"/></svg>
+</button>
+<h1 id="blocks" class="shelf" aria-label="Adi's games">
+  <span class="block" style="--c:#d8433f" aria-hidden="true">A</span>
+  <span class="block" style="--c:#3f78b5" aria-hidden="true">d</span>
+  <span class="block" style="--c:#4f8440" aria-hidden="true">i</span>
+</h1>
+<main id="games" class="shelf"></main>
+<footer><button id="install" type="button" hidden>Install app</button><button id="grownups" type="button" aria-label="Grown-ups: hold to open photo settings"><span>Grown-ups: hold</span></button></footer>
+
+<dialog id="editor" aria-labelledby="editorTitle">
+  <h2 id="editorTitle">Adi's face in the games</h2>
+  <p>Pick a photo, then drag and zoom so his face fills the shape. It stays in this browser and is never uploaded.</p>
+  <canvas id="crop" width="560" height="560" aria-label="Photo crop preview"></canvas>
+  <label id="zoomRow">Zoom <input id="zoom" type="range" min="1" max="6" step="0.01" value="1" disabled></label>
+  <input id="file" type="file" accept="image/*" hidden>
+  <div class="row">
+    <button id="pick" type="button">Choose photo</button>
+    <button id="save" type="button" class="primary" disabled>Save</button>
+    <button id="reset" type="button">Use drawing</button>
+    <button id="close" type="button">Close</button>
+  </div>
+  <p id="status" role="status"></p>
+</dialog>
+
+<dialog id="iosInstall" aria-labelledby="iosTitle">
+  <h2 id="iosTitle">Add to the Home Screen</h2>
+  <p>In Safari, tap the Share button, then choose <b>Add to Home Screen</b>.</p>
+  <p>If you use a photo for Adi's face, add it again inside the installed app.</p>
+  <form method="dialog"><button>OK</button></form>
+</dialog>
+
+<script src="shared/adi.js"></script>
+<script src="shared/pwa.js"></script>
+<script src="games.js"></script>
+<script>
+(() => {
+  'use strict';
+  const { face, sound } = window.Adi;
+  const $ = (id) => document.getElementById(id);
+
+  /* ---------- Shelf ---------- */
+
+  for (const { slug, title, color } of window.ADI_GAMES) {
+    const a = Object.assign(document.createElement('a'), { className: 'game', href: `${slug}/index.html` });
+    a.style.setProperty('--c', color);
+    a.append(
+      Object.assign(document.createElement('img'), { src: `${slug}/cover.jpg`, alt: '', draggable: false }),
+      Object.assign(document.createElement('b'), { textContent: title }),
+    );
+    $('games').append(a);
+  }
+
+  for (const block of document.querySelectorAll('.block')) {
+    block.addEventListener('pointerdown', () => {
+      sound.unlock(); sound.sfx.boing(); sound.say(block.textContent);
+      block.animate([{ transform: 'none' }, { transform: 'translateY(-26%) scale(.95,1.06)' }, { transform: 'scale(1.08,.9)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+    });
+  }
+
+  /* ---------- Hold to open ---------- */
+
+  const gate = $('grownups');
+  let hold = 0;
+  const release = () => { clearTimeout(hold); gate.classList.remove('holding'); };
+  const press = () => { release(); gate.classList.add('holding'); hold = setTimeout(() => { release(); openEditor(); }, 1200); };
+  gate.addEventListener('pointerdown', press);
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) gate.addEventListener(type, release);
+  gate.addEventListener('keydown', (e) => { if (!e.repeat && ['Enter', 'Space'].includes(e.code)) press(); });
+  gate.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  /* ---------- Photo editor ---------- */
+
+  const OUT = 400;                    // saved crop, px
+  const crop = $('crop'), c = crop.getContext('2d'), S = crop.width;
+  let img = null, x = 0, y = 0;       // photo centre offset, in canvas px
+
+  const scale = () => (S / Math.min(img.naturalWidth, img.naturalHeight)) * $('zoom').value;
+
+  function paintPhoto(ctx, size) {
+    const k = size / S, w = img.naturalWidth * scale(), h = img.naturalHeight * scale();
+    // Keep the frame covered: no empty corners in the cut-out.
+    x = Math.max(-(w - S) / 2, Math.min((w - S) / 2, x));
+    y = Math.max(-(h - S) / 2, Math.min((h - S) / 2, y));
+    ctx.drawImage(img, ((S - w) / 2 + x) * k, ((S - h) / 2 + y) * k, w * k, h * k);
+  }
+
+  /** Runs `fn` in face units; the saved square spans +/-0.76 of them. */
+  function inFaceUnits(fn) { c.save(); c.translate(S / 2, S / 2); c.scale(S / 1.52, S / 1.52); fn(); c.restore(); }
+
+  function render(saved) {
+    c.clearRect(0, 0, S, S);
+    if (!img) {
+      inFaceUnits(() => { c.scale(0.76, 0.76); c.translate(0, 0.08); if (saved) face.drawPhotoFace(c, saved); else face.drawCartoonFace(c); });
+      return;
+    }
+    paintPhoto(c, S);
+    c.fillStyle = 'rgba(255,250,240,.72)'; c.fillRect(0, 0, S, S);
+    c.save(); inFaceUnits(() => face.facePath(c)); c.clip(); paintPhoto(c, S); c.restore();
+    inFaceUnits(() => { c.lineWidth = 0.03; c.strokeStyle = window.Adi.INK; face.facePath(c); c.stroke(); });
+  }
+
+  function setPhoto(next) {
+    if (img) URL.revokeObjectURL(img.src);
+    img = next; x = y = 0;
+    $('zoom').value = 1; $('zoom').disabled = $('save').disabled = !img;
+  }
+
+  async function openEditor() {
+    setPhoto(null); $('status').textContent = '';
+    $('editor').showModal();
+    render(await face.loadPhoto());
+  }
+
+  $('pick').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const next = new Image();
+    next.onload = () => { setPhoto(next); render(); $('status').textContent = ''; };
+    next.onerror = () => { URL.revokeObjectURL(next.src); $('status').textContent = "This browser can't open that file. Try a JPG or PNG."; };
+    next.src = URL.createObjectURL(file);
+  });
+  $('zoom').addEventListener('input', () => render());
+
+  const pointers = new Map();
+  const spread = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  crop.addEventListener('pointerdown', (e) => { crop.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  crop.addEventListener('pointermove', (e) => {
+    const last = pointers.get(e.pointerId);
+    if (!last || !img) return;
+    const before = pointers.size === 2 ? spread() : 0;
+    const k = S / crop.clientWidth / pointers.size;
+    x += (e.clientX - last.x) * k; y += (e.clientY - last.y) * k;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (before) $('zoom').value *= spread() / before;
+    render();
+  });
+  for (const type of ['pointerup', 'pointercancel']) crop.addEventListener(type, (e) => pointers.delete(e.pointerId));
+
+  $('save').addEventListener('click', () => {
+    const out = document.createElement('canvas');
+    out.width = out.height = OUT;
+    paintPhoto(out.getContext('2d'), OUT);
+    $('status').textContent = face.save(out.toDataURL('image/jpeg', 0.88))
+      ? 'Saved. Adi will wear it in every game.'
+      : "Couldn't save: this browser is blocking storage for this page.";
+  });
+  $('reset').addEventListener('click', () => { face.clear(); setPhoto(null); render(); $('status').textContent = 'Back to the drawing.'; });
+  $('close').addEventListener('click', () => $('editor').close());
+})();
+</script>
+</body>
+</html>
